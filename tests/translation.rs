@@ -117,7 +117,21 @@ fn keys_and_placeholders_support_parity_tests() {
     );
     assert_eq!(
         translation::placeholders("Hi :name, :NAME and :count at 10:30"),
-        vec!["count", "name"]
+        vec!["NAME", "count", "name"]
+    );
+}
+
+#[test]
+fn a17_placeholders_match_the_php_regex() {
+    // PHP's TranslationsTest: `/:([A-Za-z_][A-Za-z0-9_]*)/`, case-sensitive, `_` may lead.
+    assert_ne!(
+        translation::placeholders("Hello :name"),
+        translation::placeholders("Ahoj :NAME")
+    );
+    assert_eq!(translation::placeholders("Id :_id"), vec!["_id"]);
+    assert_eq!(
+        translation::placeholders("a::b :x1 :1x :é :Name"),
+        vec!["Name", "b", "x1"]
     );
 }
 

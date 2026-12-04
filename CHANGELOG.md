@@ -21,3 +21,5 @@ All notable changes to `package-toolkit-for-rust-laravel` are documented in this
   settings fall back to the process environment when `configure` wasn't called.
 - `reference`: `ModelRef` with a `RefKey` (integer or string key), so UUID/ULID/string keys render.
 - `config::Secret` compares in constant time.
+- `translation::placeholders` uses the PHP `TranslationsTest` rule `/:([A-Za-z_][A-Za-z0-9_]*)/`:
+  case-sensitive (`:name` and `:NAME` differ) and a name may start with `_`.

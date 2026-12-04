@@ -218,19 +218,30 @@ pub fn keys(namespace: &str, locale: &str, group: &str) -> Vec<String> {
 }
 
 /// The placeholders (`:name`) a line uses, sorted and without duplicates.
+///
+/// The PHP twins' `TranslationsTest` rule, `/:([A-Za-z_][A-Za-z0-9_]*)/`: case-sensitive (`:name`
+/// and `:NAME` render differently) and a name may start with `_`.
 pub fn placeholders(line: &str) -> Vec<String> {
+    let bytes = line.as_bytes();
     let mut found: Vec<String> = Vec::new();
-    let mut rest = line;
-    while let Some(index) = rest.find(':') {
-        let after = &rest[index + 1..];
-        let name: String = after
-            .chars()
-            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
-            .collect();
-        if !name.is_empty() && name.chars().next().is_some_and(|c| c.is_ascii_alphabetic()) {
-            found.push(name.to_ascii_lowercase());
+    let mut index = 0;
+    while index < bytes.len() {
+        let starts_name = bytes[index] == b':'
+            && bytes
+                .get(index + 1)
+                .is_some_and(|byte| byte.is_ascii_alphabetic() || *byte == b'_');
+        if !starts_name {
+            index += 1;
+            continue;
         }
-        rest = &after[name.len()..];
+        let start = index + 1;
+        let end = start
+            + bytes[start..]
+                .iter()
+                .take_while(|byte| byte.is_ascii_alphanumeric() || **byte == b'_')
+                .count();
+        found.push(line[start..end].to_owned());
+        index = end;
     }
     found.sort();
     found.dedup();
