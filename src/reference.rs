@@ -2,7 +2,8 @@
 //!
 //! A package that points at any host model (a comment's author, a like's subject) stores the
 //! model's morph name and key, never a type path. [`ModelRef`] is that pair, and its JSON is
-//! `{"type": "post", "id": 1}`.
+//! `{"type": "post", "id": 1}`. The key is a [`RefKey`]: an integer, or a string for UUID, ULID
+//! and other text keys (`{"type": "team", "id": "0190…"}`).
 //!
 //! Responses render references through the [`RenderReference`] contract. The default,
 //! [`DefaultReference`], gives `{"id": .., "type": ..}`. An application that wants more (a name,
@@ -20,39 +21,109 @@
 //! The renderer gets every reference of a response at once, with the role they play (such as
 //! `comments.author`), so it can load what it needs with one query per type.
 
+use std::fmt;
 use std::sync::Arc;
 
 use laravel::container::Registrar;
+use laravel::str::{Ulid, Uuid};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::async_trait;
 
-/// A host model, by morph name and key. Serializes as `{"type": .., "id": ..}`.
+/// A host model's key: an integer, or a string (a UUID, a ULID, a slug).
+///
+/// Serializes as the bare value, so `{"id": 7}` and `{"id": "0190…"}` stay the same JSON the
+/// PHP twin sends. Build one with `From`/`Into` from any integer up to `u32`/`i64`, a `String`,
+/// a `&str`, a [`Uuid`] or a [`Ulid`] (written in their usual text form).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct ModelRef<K = i64> {
+#[serde(untagged)]
+pub enum RefKey {
+    /// An integer key, such as an auto-incrementing `id`.
+    Int(i64),
+    /// A string key: a UUID, a ULID or any other text key.
+    String(String),
+}
+
+impl fmt::Display for RefKey {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Int(id) => write!(formatter, "{id}"),
+            Self::String(id) => formatter.write_str(id),
+        }
+    }
+}
+
+macro_rules! int_keys {
+    ($($int:ty),*) => {$(
+        impl From<$int> for RefKey {
+            fn from(id: $int) -> Self {
+                Self::Int(i64::from(id))
+            }
+        }
+    )*};
+}
+
+int_keys!(i8, i16, i32, i64, u8, u16, u32);
+
+impl From<String> for RefKey {
+    fn from(id: String) -> Self {
+        Self::String(id)
+    }
+}
+
+impl From<&str> for RefKey {
+    fn from(id: &str) -> Self {
+        Self::String(id.to_owned())
+    }
+}
+
+impl From<Uuid> for RefKey {
+    fn from(id: Uuid) -> Self {
+        Self::String(id.to_string())
+    }
+}
+
+impl From<Ulid> for RefKey {
+    fn from(id: Ulid) -> Self {
+        Self::String(id.to_string())
+    }
+}
+
+/// A host model, by morph name and key. Serializes as `{"type": .., "id": ..}`, with the key as
+/// a bare number or string.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct ModelRef {
     /// The model's morph name, such as `post` (`Model::META.morph`).
     #[serde(rename = "type")]
     pub kind: String,
     /// The model's key.
-    pub id: K,
+    pub id: RefKey,
 }
 
-impl<K> ModelRef<K> {
-    /// A reference from a morph name and a key.
-    pub fn new(kind: impl Into<String>, id: K) -> Self {
-        Self { kind: kind.into(), id }
+impl ModelRef {
+    /// A reference from a morph name and a key (`7`, `"acme"`, a `Uuid`, …).
+    pub fn new(kind: impl Into<String>, id: impl Into<RefKey>) -> Self {
+        Self {
+            kind: kind.into(),
+            id: id.into(),
+        }
     }
-}
 
-#[cfg(feature = "database")]
-impl<K: Clone> ModelRef<K> {
     /// The reference to `model`: its morph name (`#[model(morph = "..")]`, or the snake-case
     /// struct name) and its key. Never a type path.
-    pub fn of<M: laravel::model::Model<Key = K>>(model: &M) -> Self {
+    ///
+    /// Works for every model whose key converts into a [`RefKey`]: the integer types up to
+    /// `i64`/`u32`, `String`, `Uuid` and `Ulid`.
+    #[cfg(feature = "database")]
+    pub fn of<M>(model: &M) -> Self
+    where
+        M: laravel::model::Model,
+        M::Key: Into<RefKey>,
+    {
         Self {
             kind: M::META.morph.to_owned(),
-            id: M::META.key.get(model).clone(),
+            id: M::META.key.get(model).clone().into(),
         }
     }
 }

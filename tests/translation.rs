@@ -196,3 +196,96 @@ async fn choice_uses_the_current_locale(app: Application) {
     assert_eq!(translation::choice("demo::messages.items", 2, &[]), "2 položky");
     assert_eq!(translation::choice("demo::messages.only_en", 1, &[]), "Only in English");
 }
+
+static BROKEN: laravel::embed::Embedded = laravel::embed!("tests/fixtures/broken-lang");
+static SCALAR: laravel::embed::Embedded = laravel::embed!("tests/fixtures/scalar-lang");
+static PARITY: laravel::embed::Embedded = laravel::embed!("tests/fixtures/parity/package");
+static RACE_A: laravel::embed::Embedded = laravel::embed!("tests/fixtures/race-a");
+static RACE_B: laravel::embed::Embedded = laravel::embed!("tests/fixtures/race-b");
+
+#[test]
+fn b5_lookups_never_grow_the_cache() {
+    translation::register("bounded", &LANG);
+    let _ = translation::trans_in("en", "bounded::messages.welcome", &[]);
+    let before = translation::__file_count("bounded");
+    for i in 0..10_000 {
+        let _ = translation::trans_in(&format!("xx{i}"), "bounded::messages.welcome", &[]);
+        let _ = translation::trans_in("en", &format!("bounded::group{i}.line"), &[]);
+    }
+    assert_eq!(translation::__file_count("bounded"), before);
+}
+
+#[test]
+#[should_panic(expected = "`broken` language file `en/bad.json` is not valid JSON")]
+fn b9_a_malformed_language_file_fails_at_register() {
+    translation::register("broken", &BROKEN);
+}
+
+#[test]
+#[should_panic(expected = "`scalar` language file `en/m.json` must hold a JSON object or array")]
+fn b9_a_language_file_without_lines_fails_at_register() {
+    translation::register("scalar", &SCALAR);
+}
+
+#[test]
+fn a5_keys_flatten_lists_by_index() {
+    translation::register("keys", &PARITY);
+    let keys = translation::keys("keys", "en", "messages");
+    assert!(keys.contains(&"list.0".to_owned()), "{keys:?}");
+    assert!(keys.contains(&"list.1".to_owned()), "{keys:?}");
+    assert!(!keys.contains(&"list".to_owned()), "{keys:?}");
+    assert_eq!(keys.iter().filter(|key| *key == "a.b").count(), 1, "{keys:?}");
+}
+
+#[test]
+fn a10_a_lookup_racing_register_never_keeps_replaced_files() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let mut stale = 0;
+    for round in 0..2000 {
+        let namespace = format!("race{round}");
+        translation::register(&namespace, &RACE_A);
+        let stop = Arc::new(AtomicBool::new(false));
+        let readers: Vec<_> = (0..4)
+            .map(|_| {
+                let namespace = namespace.clone();
+                let stop = Arc::clone(&stop);
+                std::thread::spawn(move || {
+                    while !stop.load(Ordering::Relaxed) {
+                        let _ = translation::trans_in("en", &format!("{namespace}::m.line"), &[]);
+                    }
+                })
+            })
+            .collect();
+        std::thread::yield_now();
+        translation::register(&namespace, &RACE_B);
+        stop.store(true, Ordering::Relaxed);
+        for reader in readers {
+            reader.join().unwrap();
+        }
+        if translation::trans_in("en", &format!("{namespace}::m.line"), &[]) != "B" {
+            stale += 1;
+        }
+    }
+    assert_eq!(stale, 0, "{stale} of 2000 namespaces kept the replaced files");
+}
+
+#[test]
+fn get_in_looks_up_like_trans_without_replacing() {
+    translation::register("getin", &PARITY);
+    assert_eq!(
+        translation::get_in("sk", "getin::messages.only_en").as_deref(),
+        Some("Only in English")
+    );
+    assert_eq!(translation::get_in("en", "getin::messages.nope"), None);
+    assert_eq!(
+        translation::get_in("sk", "getin::messages.list.1").as_deref(),
+        Some("Jedna")
+    );
+    assert_eq!(
+        translation::get_in("../en", "getin::messages.only_en").as_deref(),
+        Some("Only in English")
+    );
+    assert_eq!(translation::line("getin::messages.only_en", "../en"), None);
+}

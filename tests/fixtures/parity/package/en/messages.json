@@ -1,0 +1,18 @@
+{
+    "welcome": "Welcome, :name!",
+    "shout": "Hello :NAME and :Name",
+    "hi": "Hi :name, order :id",
+    "id": "Key :ID",
+    "apples": "{0} No apples|{1} One apple|[2,*] :count apples",
+    "items": "One item|:count items",
+    "range": "{1,3} few|[4,*] many",
+    "exact": "[0] none|[1] one|[2,*] many",
+    "admin": "[Admin] One user|[Admin] :count users",
+    "only_en": "Only in English",
+    "json_ns": "Group line",
+    "empty": "",
+    "a.b": "Top literal",
+    "a": {"b": "Nested a.b", "c": "Nested a.c"},
+    "list": ["Zero", "One"],
+    "nested": {"deep": {"line": "Deep line"}}
+}

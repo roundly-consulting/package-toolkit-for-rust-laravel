@@ -9,7 +9,7 @@ use laravel::model::{create, model};
 use laravel::testing::prelude::*;
 use package_toolkit_for_rust_laravel::async_trait;
 use package_toolkit_for_rust_laravel::database::{morph_name, query};
-use package_toolkit_for_rust_laravel::reference::{self, DefaultReference, ModelRef, RenderReference};
+use package_toolkit_for_rust_laravel::reference::{self, DefaultReference, ModelRef, RefKey, RenderReference};
 use serde_json::{Value, json};
 
 laravel::db::migrations!(fn fixture_migrations = "tests/migrations");
@@ -94,5 +94,57 @@ async fn the_application_swaps_the_renderer(app: Application) -> laravel::Result
     let _ = &app;
     let rendered = reference::render_one("comments.author", &ModelRef::new("user", 7)).await?;
     assert_eq!(rendered, json!({"id": 7, "type": "user", "role": "comments.author"}));
+    Ok(())
+}
+
+#[model(table = "pages")]
+struct Slugged {
+    id: String,
+    title: String,
+}
+
+#[laravel::test(app = create)]
+async fn doc3_references_with_string_and_uuid_keys_render(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let uuid = laravel::str::Uuid::nil();
+    let references = [
+        ModelRef::new("user", 7),
+        ModelRef::new("team", "acme"),
+        ModelRef::new("invoice", uuid),
+        ModelRef::new("order", laravel::str::Ulid::nil()),
+    ];
+    let rendered = reference::render("comments.author", &references).await?;
+    assert_eq!(
+        rendered,
+        vec![
+            json!({"id": 7, "type": "user"}),
+            json!({"id": "acme", "type": "team"}),
+            json!({"id": "00000000-0000-0000-0000-000000000000", "type": "invoice"}),
+            json!({"id": "00000000000000000000000000", "type": "order"}),
+        ]
+    );
+    assert_eq!(
+        serde_json::to_value(&references[1])?,
+        json!({"type": "team", "id": "acme"})
+    );
+    assert_eq!(references[0].id.to_string(), "7");
+    assert_eq!(references[1].id.to_string(), "acme");
+    assert_eq!(ModelRef::new("team", "acme".to_owned()), references[1]);
+    assert_eq!(ModelRef::new("team", 7u32).id, RefKey::Int(7));
+    let back: ModelRef = serde_json::from_value(json!({"type": "user", "id": 7}))?;
+    assert_eq!(back, references[0]);
+    let back: ModelRef = serde_json::from_value(json!({"type": "team", "id": "acme"}))?;
+    assert_eq!(back, references[1]);
+
+    let row = create!(Slugged {
+        id: "intro",
+        title: "Hello"
+    })
+    .await?;
+    assert_eq!(ModelRef::of(&row), ModelRef::new("slugged", "intro"));
+    assert_eq!(
+        reference::render_one("x", &ModelRef::of(&row)).await?,
+        json!({"id": "intro", "type": "slugged"})
+    );
     Ok(())
 }

@@ -28,12 +28,17 @@ features = ["sqlite"]
 
 [dependencies]
 laravel-rust = { version = "0.2", default-features = false }
+# laravel-rust's own core crate, for the file list of an `Embedded` directory (`EmbeddedInternals`),
+# which `laravel::embed::Embedded` doesn't expose. laravel-rust pins it exactly.
+laravel_core = { package = "laravel-rust-core", version = "0.2", default-features = false }
 # Named exception to the dependency policy (proposed 2026-12-04, awaiting owner sign-off): async methods on trait objects
 # (`Inject<dyn Contract>`, as laravel-rust's container docs prescribe) need it. Packages use the
 # re-export `package_toolkit_for_rust_laravel::async_trait`, so this is the only crate naming it.
 async-trait = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Constant-time comparison for `config::Secret` (2.6, as laravel-rust's tree resolves it).
+subtle = { version = "2.6", default-features = false }
 thiserror = "2"
 
 [dev-dependencies]

@@ -105,3 +105,28 @@ impl RetryAfter for Never {
 fn no_retry_means_no_seconds() {
     assert_eq!(Never.retry_after_seconds(), None);
 }
+
+struct Forever;
+
+impl RetryAfter for Forever {
+    fn retry_after(&self) -> Option<std::time::Duration> {
+        Some(std::time::Duration::MAX)
+    }
+}
+
+#[test]
+fn a12_retry_after_seconds_saturates() {
+    assert_eq!(Forever.retry_after_seconds(), Some(u64::MAX));
+}
+
+#[test]
+fn doc10_secrets_compare_in_constant_time() {
+    use subtle::ConstantTimeEq;
+
+    let secret = Secret::new("sk_live_123");
+    assert!(bool::from(secret.ct_eq(&Secret::new("sk_live_123"))));
+    assert!(!bool::from(secret.ct_eq(&Secret::new("sk_live_124"))));
+    assert!(!bool::from(secret.ct_eq(&Secret::new("sk_live_1234"))));
+    assert_eq!(secret, Secret::new("sk_live_123"));
+    assert_ne!(secret, Secret::new("sk_live_124"));
+}

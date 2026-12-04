@@ -1,0 +1,11 @@
+{
+    "welcome": "Vitaj, :name!",
+    "apples": "{0} Žiadne jablká|{1} Jedno jablko|[2,*] :count jabĺk",
+    "items": "Jedna položka|:count položky|:count položiek",
+    "x.y": "Package literal",
+    "a": {"b": "Vnorené a.b", "c": "Vnorené a.c"},
+    "list": ["Nula", "Jedna"],
+    "mixed": ["a", "b"],
+    "grow": ["p0"],
+    "nested": {"deep": {"line": "Hlboký riadok"}}
+}

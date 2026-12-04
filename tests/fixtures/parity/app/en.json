@@ -1,0 +1,7 @@
+{
+    "Fallback only": "EN JSON line",
+    "Pending": "Awaiting payment",
+    "Empty json": "",
+    "Zero json": "0",
+    "demo::messages.json_ns": "JSON namespaced"
+}

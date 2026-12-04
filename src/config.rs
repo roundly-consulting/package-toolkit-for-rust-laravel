@@ -26,11 +26,17 @@
 use std::fmt;
 use std::str::FromStr;
 
+use subtle::{Choice, ConstantTimeEq};
+
 /// A secret string, such as an API key, that never appears in `Debug` or `Display` output.
 ///
 /// Read it with [`Secret::expose`]. A secret doesn't implement `Serialize`, so it can't end up
 /// in a JSON response by accident.
-#[derive(Clone, Default, PartialEq, Eq)]
+///
+/// `==` compares two secrets in constant time ([`ConstantTimeEq`]), so comparing a submitted
+/// token with a configured one doesn't leak how many leading bytes matched. Only the length can
+/// show.
+#[derive(Clone, Default)]
 pub struct Secret(String);
 
 impl Secret {
@@ -49,6 +55,20 @@ impl Secret {
         self.0.is_empty()
     }
 }
+
+impl ConstantTimeEq for Secret {
+    fn ct_eq(&self, other: &Self) -> Choice {
+        self.0.as_bytes().ct_eq(other.0.as_bytes())
+    }
+}
+
+impl PartialEq for Secret {
+    fn eq(&self, other: &Self) -> bool {
+        self.ct_eq(other).into()
+    }
+}
+
+impl Eq for Secret {}
 
 impl FromStr for Secret {
     type Err = std::convert::Infallible;

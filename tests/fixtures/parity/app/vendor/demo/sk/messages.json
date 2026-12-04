@@ -1,0 +1,9 @@
+{
+    "welcome": "Ahoj z aplikácie, :name!",
+    "a": {"c": "Override a.c"},
+    "x": {"y": "Vendor nested"},
+    "list": ["Prvá"],
+    "mixed": {"1": "B", "x": "X"},
+    "grow": ["g0", "g1", "g2"],
+    "nested": "Now a line"
+}

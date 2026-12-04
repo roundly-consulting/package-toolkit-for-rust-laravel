@@ -11,11 +11,10 @@ pub trait RetryAfter {
     fn retry_after(&self) -> Option<Duration>;
 
     /// [`retry_after`](RetryAfter::retry_after) in whole seconds, rounded up, for a
-    /// `Retry-After` header.
+    /// `Retry-After` header. A wait too long for `u64` seconds saturates at `u64::MAX`, so a
+    /// permanent lock-out never reads as "retry now".
     fn retry_after_seconds(&self) -> Option<u64> {
-        self.retry_after().map(|wait| {
-            let seconds = wait.as_secs();
-            if wait.subsec_nanos() > 0 { seconds + 1 } else { seconds }
-        })
+        self.retry_after()
+            .map(|wait| wait.as_secs().saturating_add(u64::from(wait.subsec_nanos() > 0)))
     }
 }
