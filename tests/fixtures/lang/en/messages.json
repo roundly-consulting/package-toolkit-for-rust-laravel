@@ -1,0 +1,8 @@
+{
+    "welcome": "Welcome, :name!",
+    "shout": "Hello :NAME and :Name",
+    "nested": {"deep": {"line": "Deep line"}},
+    "apples": "{0} No apples|{1} One apple|[2,*] :count apples",
+    "items": "One item|:count items",
+    "only_en": "Only in English"
+}

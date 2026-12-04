@@ -1,0 +1,7 @@
+{
+    "welcome": "Vitaj, :name!",
+    "shout": "Ahoj :NAME a :Name",
+    "nested": {"deep": {"line": "Hlboký riadok"}},
+    "apples": "{0} Žiadne jablká|{1} Jedno jablko|[2,*] :count jabĺk",
+    "items": "Jedna položka|:count položky|:count položiek"
+}

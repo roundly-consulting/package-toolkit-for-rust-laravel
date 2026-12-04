@@ -1,0 +1,65 @@
+//! # Package Toolkit for Rust Laravel
+//!
+//! Building blocks that every Roundly Laravel Rust package shares:
+//!
+//! - [`translation`]: translations for packages and applications, read from embedded JSON
+//!   files (`resources/lang/<locale>/<group>.json`), with `:placeholder` replacement and
+//!   Laravel's plural syntax. Laravel Rust has no localization yet, so this fills the gap.
+//! - [`locale`]: the current locale of a request, job or command, a fallback locale, and a
+//!   middleware that picks the locale from `Accept-Language`.
+//! - [`config`]: configuration values that fail loudly, such as [`config::Secret`] (never
+//!   printed) and [`config::Ranged`] (an integer with bounds), plus [`config::ConfigError`] for
+//!   checks a provider runs at boot.
+//! - [`retry_after`]: the [`retry_after::RetryAfter`] contract for errors that tell a caller
+//!   when to try again.
+//! - [`reference`](mod@reference): [`reference::ModelRef`] (`{type, id}` of any host model) and the swappable
+//!   [`reference::RenderReference`] contract that renders references in responses.
+//! - `database` (feature `database`): a query builder for any model type, for code generic
+//!   over host models.
+//!
+//! A package's service provider calls [`configure`] from its own `config` method, so the
+//! toolkit's configuration sections are loaded with the package's:
+//!
+//! ```ignore
+//! use laravel::config::{Config, Env};
+//! use laravel::container::Registrar;
+//! use laravel::foundation::ServiceProvider;
+//!
+//! static LANG: laravel::embed::Embedded = laravel::embed!("resources/lang");
+//!
+//! pub struct CommentsServiceProvider;
+//!
+//! impl ServiceProvider for CommentsServiceProvider {
+//!     fn config(&self, config: &mut Config, env: &Env) {
+//!         package_toolkit_for_rust_laravel::configure(config, env);
+//!         config.discover(env!("CARGO_CRATE_NAME"), env);
+//!     }
+//!
+//!     fn register(&self, _app: &mut Registrar) {
+//!         package_toolkit_for_rust_laravel::translation::register("comments", &LANG);
+//!     }
+//! }
+//! ```
+
+pub mod config;
+#[cfg(feature = "database")]
+pub mod database;
+pub mod locale;
+pub mod reference;
+pub mod retry_after;
+pub mod translation;
+
+/// `#[async_trait]`, for async methods on contracts resolved as trait objects
+/// (`Inject<dyn Contract>`). Packages use this re-export rather than depending on `async-trait`.
+pub use async_trait::async_trait;
+
+/// The name the toolkit's configuration sections are discovered under.
+const CRATE_NAME: &str = env!("CARGO_CRATE_NAME");
+
+/// Loads the toolkit's configuration sections ([`locale::LocaleConfig`]) from the environment.
+///
+/// Call it from your package provider's `config` method. Calling it from several providers is
+/// harmless: each call reads the same environment into the same section.
+pub fn configure(config: &mut laravel::config::Config, env: &laravel::config::Env) {
+    config.discover(CRATE_NAME, env);
+}
