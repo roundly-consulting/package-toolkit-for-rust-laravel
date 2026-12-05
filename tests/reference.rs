@@ -4,11 +4,12 @@
 
 use std::sync::Arc;
 
+use laravel::config::database::ConnectionConfig;
 use laravel::foundation::ApplicationBuilder;
 use laravel::model::{create, model};
 use laravel::testing::prelude::*;
 use package_toolkit_for_rust_laravel::async_trait;
-use package_toolkit_for_rust_laravel::database::{morph_name, query};
+use package_toolkit_for_rust_laravel::database::{morph_name, query, query_on_read_connection, read_connection};
 use package_toolkit_for_rust_laravel::reference::{self, DefaultReference, ModelRef, RefKey, RenderReference};
 use serde_json::{Value, json};
 
@@ -146,5 +147,42 @@ async fn doc3_references_with_string_and_uuid_keys_render(app: Application) -> l
         reference::render_one("x", &ModelRef::of(&row)).await?,
         json!({"id": "intro", "type": "slugged"})
     );
+    Ok(())
+}
+
+/// A second, migrated in-memory database (`second`).
+async fn second_connection(app: &Application) {
+    laravel::db::manager().add_connection("second", ConnectionConfig::new("sqlite::memory:"));
+    app.command("migrate --database=second --force")
+        .await
+        .assert_successful();
+}
+
+#[laravel::test(app = create)]
+async fn a_model_queries_the_connection_it_was_read_from(app: Application) -> laravel::Result<()> {
+    second_connection(&app).await;
+    let local = create!(Article { title: "Default" }).await?;
+    laravel::db::using_connection("second", async { create!(Article { title: "Second" }).await }).await?;
+    let remote = Article::query()
+        .connection("second")
+        .first()
+        .await?
+        .unwrap_or_else(|| panic!("no row on `second`"));
+
+    let default = laravel::db::manager().default_connection_name();
+    assert_eq!(read_connection(&local), Some(default.as_str()));
+    assert_eq!(read_connection(&remote), Some("second"));
+    // Built in memory, as a fake or a cache would.
+    let unsaved = Article {
+        id: local.id,
+        title: "Cached".to_owned(),
+        __connection: laravel::model::__Connection::default(),
+    };
+    assert_eq!(read_connection(&unsaved), None);
+
+    let titles = |rows: Vec<Article>| rows.into_iter().map(|row| row.title).collect::<Vec<_>>();
+    assert_eq!(titles(query_on_read_connection(&remote).get().await?), ["Second"]);
+    assert_eq!(titles(query_on_read_connection(&local).get().await?), ["Default"]);
+    assert_eq!(titles(query_on_read_connection(&unsaved).get().await?), ["Default"]);
     Ok(())
 }

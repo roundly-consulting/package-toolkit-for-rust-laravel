@@ -45,6 +45,40 @@ pub enum RefKey {
     String(String),
 }
 
+impl RefKey {
+    /// The integer this key names: an integer key as it is, a string key only when it spells a
+    /// non-negative integer canonically ([`parse_int_key`]), so `"05"` never aliases row `5`.
+    pub fn as_int(&self) -> Option<i64> {
+        match self {
+            Self::Int(id) => Some(*id),
+            Self::String(id) => parse_int_key(id),
+        }
+    }
+}
+
+/// Reads a host key from text (a `ModelRef` id, a route segment, a token claim) as a
+/// non-negative integer, only in its canonical form: ASCII digits with no leading zero (`"0"`
+/// itself is fine), no sign, no whitespace, and within `i64`.
+///
+/// PHP treats `"5"` and `5` as the same key only because `"5"` is canonical (`(string) (int) $key
+/// === $key`); accepting `"05"`, `"+5"` or `" 5"` would let one row answer to many spellings.
+///
+/// ```
+/// use package_toolkit_for_rust_laravel::reference::parse_int_key;
+///
+/// assert_eq!(parse_int_key("5"), Some(5));
+/// assert_eq!(parse_int_key("0"), Some(0));
+/// assert_eq!(parse_int_key("05"), None);
+/// assert_eq!(parse_int_key("+5"), None);
+/// assert_eq!(parse_int_key(" 5"), None);
+/// assert_eq!(parse_int_key("9223372036854775808"), None);
+/// ```
+pub fn parse_int_key(raw: &str) -> Option<i64> {
+    let canonical =
+        !raw.is_empty() && raw.bytes().all(|byte| byte.is_ascii_digit()) && (raw == "0" || !raw.starts_with('0'));
+    canonical.then(|| raw.parse().ok()).flatten()
+}
+
 impl fmt::Display for RefKey {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -110,6 +144,12 @@ impl ModelRef {
         }
     }
 
+    /// The model's integer key, only when it is canonical ([`RefKey::as_int`]): `5` and `"5"`
+    /// give `5`; `"05"`, `" 5"` and `"acme"` give `None`.
+    pub fn int_key(&self) -> Option<i64> {
+        self.id.as_int()
+    }
+
     /// The reference to `model`: its morph name (`#[model(morph = "..")]`, or the snake-case
     /// struct name) and its key. Never a type path.
     ///
@@ -156,9 +196,10 @@ pub fn register_default(app: &mut Registrar) {
 }
 
 /// Renders `references` with the application's renderer, or the default one when none is
-/// registered.
+/// registered or no application runs.
 pub async fn render(role: &str, references: &[ModelRef]) -> laravel::Result<Vec<Value>> {
-    match laravel::resolve::<dyn RenderReference>().await {
+    // Outside an application (a unit test) there is no renderer to find: render the default.
+    match crate::app::resolve::<dyn RenderReference>().await {
         Ok(renderer) => renderer.render(role, references).await,
         Err(_) => DefaultReference.render(role, references).await,
     }

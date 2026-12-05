@@ -18,3 +18,23 @@ pub fn query<M: Model>() -> Builder<M> {
 pub fn morph_name<M: Model>() -> &'static str {
     M::META.morph
 }
+
+/// The name of the connection `model` was read from (or created on), such as `"sqlite"` or a
+/// named registry connection.
+///
+/// `None` for a model that was built in memory or deserialized (from a cache or a job payload):
+/// its writes go to the default connection, or to its `#[model(connection = "..")]`.
+/// This wraps the framework method that holds the name, which is hidden from the framework's
+/// docs, like [`query`].
+pub fn read_connection<M: Model>(model: &M) -> Option<&str> {
+    model.__connection().name()
+}
+
+/// A query of `M` on the connection `model` was read from, where `update!` on `model` writes, so
+/// a re-read or a claim sees the same database.
+pub fn query_on_read_connection<M: Model>(model: &M) -> Builder<M> {
+    match read_connection(model) {
+        Some(name) => query::<M>().connection(name),
+        None => query::<M>(),
+    }
+}

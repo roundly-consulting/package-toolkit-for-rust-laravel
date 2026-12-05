@@ -12,10 +12,21 @@
 //!   checks a provider runs at boot.
 //! - [`retry_after`]: the [`retry_after::RetryAfter`] contract for errors that tell a caller
 //!   when to try again.
-//! - [`reference`](mod@reference): [`reference::ModelRef`] (`{type, id}` of any host model) and the swappable
-//!   [`reference::RenderReference`] contract that renders references in responses.
+//! - [`reference`](mod@reference): [`reference::ModelRef`] (`{type, id}` of any host model), the swappable
+//!   [`reference::RenderReference`] contract that renders references in responses, and
+//!   [`reference::parse_int_key`], which reads an integer key only in its canonical form.
+//! - [`app`]: [`app::resolve`] and [`app::ensure_running`], which return an error instead of
+//!   panicking outside a running application.
 //! - `database` (feature `database`): a query builder for any model type, for code generic
-//!   over host models.
+//!   over host models, and the connection a model was read from.
+//!
+//! A crate whose public API takes a [`reference::ModelRef`], or has a contract a host
+//! implements, re-exports what the host needs, so the host doesn't add the toolkit just for that:
+//!
+//! ```ignore
+//! pub use package_toolkit_for_rust_laravel::async_trait;
+//! pub use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+//! ```
 //!
 //! A package's service provider calls [`configure`] from its own `config` method, so the
 //! toolkit's configuration sections are loaded with the package's:
@@ -41,6 +52,7 @@
 //! }
 //! ```
 
+pub mod app;
 pub mod config;
 #[cfg(feature = "database")]
 pub mod database;
