@@ -116,7 +116,10 @@ fn from_process_env() -> LocaleConfig {
 }
 
 /// The current locale: the one [`using`] runs with, else the one [`set`] chose in this
-/// context, else `APP_LOCALE`.
+/// context, else `APP_LOCALE`, else `APP_FALLBACK_LOCALE`, else [`DEFAULT_LOCALE`].
+///
+/// A source whose value isn't [valid](is_valid) (a hidden context value from a queued job's
+/// payload, a malformed `APP_LOCALE`) is skipped, so the current locale never names a path.
 pub fn current() -> String {
     if let Some(locale) = OVERRIDES.with_borrow(|overrides| overrides.last().cloned()) {
         return locale;
@@ -124,11 +127,21 @@ pub fn current() -> String {
 
     if Context::current().is_some()
         && let Some(locale) = context::get_hidden::<String>(CONTEXT_KEY)
+        && is_valid(&locale)
     {
         return locale;
     }
 
-    config().locale
+    let config = config();
+    first_valid([config.locale, config.fallback_locale])
+}
+
+/// The first valid locale of `candidates`, else [`DEFAULT_LOCALE`].
+fn first_valid(candidates: impl IntoIterator<Item = String>) -> String {
+    candidates
+        .into_iter()
+        .find(|locale| is_valid(locale))
+        .unwrap_or_else(|| DEFAULT_LOCALE.to_owned())
 }
 
 /// Whether `locale` has the shape of a locale name: an ASCII letter, then letters, digits, `_`
@@ -144,9 +157,10 @@ pub fn is_valid(locale: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
-/// The locale a missing translation falls back to (`APP_FALLBACK_LOCALE`).
+/// The locale a missing translation falls back to (`APP_FALLBACK_LOCALE`), or [`DEFAULT_LOCALE`]
+/// when that isn't [valid](is_valid).
 pub fn fallback() -> String {
-    config().fallback_locale
+    first_valid([config().fallback_locale])
 }
 
 /// Sets the locale for the rest of the current request, job or command, and returns whether

@@ -259,3 +259,26 @@ fn b5_is_valid_checks_the_locale_shape() {
     }
     assert!(!locale::set("en"), "outside a context there is nowhere to keep it");
 }
+
+#[laravel::test]
+#[allow(clippy::unused_async)]
+async fn cr6_an_invalid_app_locale_is_never_the_current_locale() {
+    let app = configure()
+        .with_envs([("APP_LOCALE", "../x"), ("APP_FALLBACK_LOCALE", "../../y")])
+        .create();
+    let seen = app.scope(async || (locale::current(), locale::fallback())).await;
+    assert_eq!(seen, ("en".to_owned(), "en".to_owned()));
+
+    let app = configure()
+        .with_envs([("APP_LOCALE", "../x"), ("APP_FALLBACK_LOCALE", "sk")])
+        .create();
+    assert_eq!(app.scope(async || locale::current()).await, "sk");
+}
+
+#[laravel::test(app = create)]
+#[allow(clippy::unused_async)]
+async fn cr6_an_invalid_hidden_locale_is_skipped(app: Application) {
+    let _ = &app;
+    laravel::context::add_hidden("roundly.locale", "../../x");
+    assert_eq!(locale::current(), "en");
+}
