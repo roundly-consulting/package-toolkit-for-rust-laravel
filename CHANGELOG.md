@@ -22,6 +22,9 @@ All notable changes to `package-toolkit-for-rust-laravel` are documented in this
 
 - `reference::render` and `render_one` panicked outside a running application; they render the default
   `{id, type}` there now.
+- `DefaultReference` sent the stored morph type as is, so a class name a PHP twin wrote in a host without a
+  morph map (`App\Models\User`) went over the wire. It sends PHP's `class_basename` (`User`) now, via the new
+  `reference::class_basename`; a morph alias such as `post` is unchanged.
 - `RefKey` had no `From<u64>`/`From<usize>`, so a `u64`-keyed model couldn't build a `ModelRef`. Keys up to
   `i64::MAX` become integer keys; larger ones a string key with the decimal.
 - `RefKey::Int(5)` and `RefKey::String("5")` compared and hashed as different keys, so a reference read back from a

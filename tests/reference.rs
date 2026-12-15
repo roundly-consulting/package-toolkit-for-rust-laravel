@@ -90,6 +90,42 @@ async fn the_default_renderer_gives_id_and_type(app: Application) -> laravel::Re
     Ok(())
 }
 
+#[laravel::test(app = create)]
+async fn the_default_renderer_sends_class_basenames_only(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    // A PHP twin in a host without a morph map stores the class name in `*_type`.
+    let rendered = reference::render(
+        "comments.author",
+        &[ModelRef::new("App\\Models\\User", 7), ModelRef::new("post", 1)],
+    )
+    .await?;
+    assert_eq!(
+        rendered,
+        vec![json!({"id": 7, "type": "User"}), json!({"id": 1, "type": "post"})]
+    );
+    testing_for_rust_laravel::json::assert_no_class_names(&Value::Array(rendered));
+    Ok(())
+}
+
+#[test]
+fn class_basename_matches_php() {
+    // Pinned against PHP's `class_basename` (`basename(str_replace('\\', '/', $class))`).
+    for (kind, expected) in [
+        ("App\\Models\\User", "User"),
+        ("post", "post"),
+        ("App/Models/User", "User"),
+        ("App\\Models\\", "Models"),
+        ("a/b//", "b"),
+        ("\\", ""),
+        ("/", ""),
+        ("", ""),
+        ("Foo\\Bar/Baz", "Baz"),
+        ("a\\b\\c.d", "c.d"),
+    ] {
+        assert_eq!(reference::class_basename(kind), expected, "{kind:?}");
+    }
+}
+
 #[laravel::test(app = create_with_renderer)]
 async fn the_application_swaps_the_renderer(app: Application) -> laravel::Result<()> {
     let _ = &app;

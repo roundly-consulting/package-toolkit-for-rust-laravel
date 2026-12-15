@@ -234,7 +234,18 @@ pub trait RenderReference: Send + Sync {
     async fn render(&self, role: &str, references: &[ModelRef]) -> laravel::Result<Vec<Value>>;
 }
 
-/// The default renderer: `{"id": .., "type": ..}`.
+/// `kind`'s class basename, exactly like PHP's `class_basename`
+/// (`basename(str_replace('\\', '/', $class))`): the part after the last `\` or `/`, trailing
+/// separators ignored. A morph alias such as `post` is returned as is; `App\Models\User`, the type
+/// a PHP twin stores in a host without a morph map, gives `User`.
+#[must_use]
+pub fn class_basename(kind: &str) -> &str {
+    let trimmed = kind.trim_end_matches(['\\', '/']);
+    trimmed.rsplit(['\\', '/']).next().unwrap_or(trimmed)
+}
+
+/// The default renderer: `{"id": .., "type": ..}`, with the type's [`class_basename`] so a class
+/// name stored by a PHP twin never reaches the wire (PHP's default resources send `class_basename`).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct DefaultReference;
 
@@ -243,7 +254,7 @@ impl RenderReference for DefaultReference {
     async fn render(&self, _role: &str, references: &[ModelRef]) -> laravel::Result<Vec<Value>> {
         Ok(references
             .iter()
-            .map(|reference| json!({ "id": reference.id, "type": reference.kind }))
+            .map(|reference| json!({ "id": reference.id, "type": class_basename(&reference.kind) }))
             .collect())
     }
 }
