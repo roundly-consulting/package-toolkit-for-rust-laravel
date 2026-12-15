@@ -21,6 +21,7 @@
 //! The renderer gets every reference of a response at once, with the role they play (such as
 //! `comments.author`), so it can load what it needs with one query per type.
 
+use std::any::type_name;
 use std::cmp::Ordering;
 use std::fmt;
 use std::hash::{Hash, Hasher};
@@ -255,15 +256,45 @@ pub fn register_default(app: &mut Registrar) {
 
 /// Renders `references` with the application's renderer, or the default one when none is
 /// registered or no application runs.
+///
+/// # Errors
+///
+/// The renderer's own error, including a failing factory (a host renderer that needs the
+/// database while it is down is reported, never silently swapped for the default), and a `500`
+/// when the renderer returns a different number of values than it got references, because
+/// callers pair the values with the references by position.
 pub async fn render(role: &str, references: &[ModelRef]) -> laravel::Result<Vec<Value>> {
-    // Outside an application (a unit test) there is no renderer to find: render the default.
-    match crate::app::resolve::<dyn RenderReference>().await {
-        Ok(renderer) => renderer.render(role, references).await,
-        Err(_) => DefaultReference.render(role, references).await,
+    let rendered = match crate::app::resolve::<dyn RenderReference>().await {
+        Ok(renderer) => renderer.render(role, references).await?,
+        Err(error) if is_unregistered(&error) => DefaultReference.render(role, references).await?,
+        Err(error) => return Err(error),
+    };
+    if rendered.len() != references.len() {
+        return Err(laravel::Error::msg(format!(
+            "the `{role}` reference renderer returned {} values for {} references; it must return one per reference, in order",
+            rendered.len(),
+            references.len()
+        )));
     }
+    Ok(rendered)
+}
+
+/// Whether `error` says no renderer is registered (or no application runs), the only cases the
+/// default renderer stands in for.
+fn is_unregistered(error: &laravel::Error) -> bool {
+    // Laravel Rust 0.2 has no public "is it registered" check and no typed "missing service" error,
+    // so this matches the container's message for exactly this service.
+    error.downcast_ref::<crate::app::NoApplication>().is_some()
+        || error
+            .to_string()
+            .contains(&format!("there's no `{}` service", type_name::<dyn RenderReference>()))
 }
 
 /// Renders one reference.
+///
+/// # Errors
+///
+/// As [`render`].
 pub async fn render_one(role: &str, reference: &ModelRef) -> laravel::Result<Value> {
     let mut rendered = render(role, std::slice::from_ref(reference)).await?;
     Ok(rendered.pop().unwrap_or(Value::Null))

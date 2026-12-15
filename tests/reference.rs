@@ -201,3 +201,75 @@ async fn cr1_a_u64_keyed_model_has_a_reference(app: Application) -> laravel::Res
     assert_eq!(ModelRef::of(&row).id, RefKey::Int(i64::try_from(row.id).unwrap_or(-1)));
     Ok(())
 }
+
+fn create_with_failing_renderer() -> Application {
+    configure()
+        .with_services(|app| {
+            app.singleton_as::<dyn RenderReference, _, _>(|_| async {
+                Err(laravel::Error::msg("the renderer needs the database, which is down"))
+            });
+        })
+        .create()
+}
+
+#[laravel::test(app = create_with_failing_renderer)]
+async fn cr3_a_failing_renderer_factory_is_reported_not_replaced(app: Application) {
+    let _ = &app;
+    let error = reference::render("comments.author", &[ModelRef::new("user", 7)])
+        .await
+        .expect_err("the factory error must come back");
+    assert!(error.to_string().contains("which is down"), "{error}");
+    assert!(
+        reference::render_one("comments.author", &ModelRef::new("user", 7))
+            .await
+            .is_err()
+    );
+}
+
+struct Miscounted(usize);
+
+#[async_trait]
+impl RenderReference for Miscounted {
+    async fn render(&self, _role: &str, _references: &[ModelRef]) -> laravel::Result<Vec<Value>> {
+        Ok(vec![json!({"id": 1}); self.0])
+    }
+}
+
+fn create_with(count: usize) -> Application {
+    configure()
+        .with_services(move |app| {
+            app.instance_as(Arc::new(Miscounted(count)) as Arc<dyn RenderReference>);
+        })
+        .create()
+}
+
+fn create_with_none() -> Application {
+    create_with(0)
+}
+
+fn create_with_two() -> Application {
+    create_with(2)
+}
+
+#[laravel::test(app = create_with_none)]
+async fn cr4_a_renderer_returning_too_few_values_is_an_error(app: Application) {
+    let _ = &app;
+    let refs = [ModelRef::new("user", 1), ModelRef::new("user", 2)];
+    let error = reference::render("x", &refs).await.expect_err("too few values");
+    assert_eq!(error.status(), 500);
+    assert!(reference::render_one("x", &refs[0]).await.is_err());
+}
+
+#[laravel::test(app = create_with_two)]
+async fn cr4_a_renderer_returning_too_many_values_is_an_error(app: Application) {
+    let _ = &app;
+    let refs = [ModelRef::new("user", 1)];
+    assert!(reference::render("x", &refs).await.is_err());
+    assert!(reference::render_one("x", &refs[0]).await.is_err());
+    let three = [
+        ModelRef::new("user", 1),
+        ModelRef::new("user", 2),
+        ModelRef::new("user", 3),
+    ];
+    assert!(reference::render("x", &three).await.is_err());
+}

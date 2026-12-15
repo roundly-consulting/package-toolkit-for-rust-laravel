@@ -25,6 +25,10 @@ All notable changes to `package-toolkit-for-rust-laravel` are documented in this
 - `RefKey::Int(5)` and `RefKey::String("5")` compared and hashed as different keys, so a reference read back from a
   text column never matched `ModelRef::new("post", 5)`. A canonical integer string now equals the integer key
   (`"05"`, `"+5"` and `" 5"` stay distinct); the JSON is unchanged.
+- `reference::render` replaced a host renderer whose factory failed with the default `{id, type}` and lost the
+  error. It falls back only when no renderer is registered or no application runs.
+- `reference::render` and `render_one` accepted a renderer that returned a different number of values than
+  references, pairing values with the wrong references. That is a `500` error now.
 
 ## 0.1.0 - Unreleased
 
