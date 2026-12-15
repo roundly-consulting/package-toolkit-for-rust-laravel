@@ -121,7 +121,7 @@ fn from_process_env() -> LocaleConfig {
 /// A source whose value isn't [valid](is_valid) (a hidden context value from a queued job's
 /// payload, a malformed `APP_LOCALE`) is skipped, so the current locale never names a path.
 pub fn current() -> String {
-    if let Some(locale) = OVERRIDES.with_borrow(|overrides| overrides.last().cloned()) {
+    if let Some(locale) = scoped() {
         return locale;
     }
 
@@ -134,6 +134,14 @@ pub fn current() -> String {
 
     let config = config();
     first_valid([config.locale, config.fallback_locale])
+}
+
+/// The locale the innermost [`using`] callback on this thread runs with, or `None` outside one.
+///
+/// Code that reads the locale later (a future polled after the callback returned) takes this
+/// snapshot first, so an explicit [`using`] still wins over a locale it looks up afterwards.
+pub fn scoped() -> Option<String> {
+    OVERRIDES.with_borrow(|overrides| overrides.last().cloned())
 }
 
 /// The first valid locale of `candidates`, else [`DEFAULT_LOCALE`].

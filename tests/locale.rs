@@ -114,6 +114,22 @@ async fn b1_set_inside_using_is_undone_afterwards(app: Application) {
     assert_eq!(locale::current(), "en");
 }
 
+#[laravel::test(app = create_in_scope)]
+#[allow(clippy::unused_async)]
+async fn scoped_names_only_the_using_locale(app: Application) {
+    let _ = &app;
+    locale::set("sk");
+    assert_eq!(locale::scoped(), None);
+    assert_eq!(locale::using("de", locale::scoped).as_deref(), Some("de"));
+    let inner = locale::using("de", || {
+        locale::set("en");
+        locale::scoped()
+    });
+    assert_eq!(inner.as_deref(), Some("en"));
+    assert_eq!(locale::using("../x", locale::scoped), None);
+    assert_eq!(locale::scoped(), None);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn b1_using_is_isolated_between_spawned_tasks() {
     let app = create_in_scope();

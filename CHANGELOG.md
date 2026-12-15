@@ -15,6 +15,8 @@ All notable changes to `package-toolkit-for-rust-laravel` are documented in this
   from, without the framework's hidden `__connection()`.
 - `app::resolve`, `app::ensure_running`, `app::is_running` and `app::NoApplication`: an error instead of a
   panic outside a running application.
+- `locale::scoped()`: the locale of the innermost `locale::using` callback, so a later lookup (a future polled
+  after the callback) can still honour it.
 
 ### Fixed
 
