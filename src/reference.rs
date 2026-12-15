@@ -21,7 +21,9 @@
 //! The renderer gets every reference of a response at once, with the role they play (such as
 //! `comments.author`), so it can load what it needs with one query per type.
 
+use std::cmp::Ordering;
 use std::fmt;
+use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use laravel::container::Registrar;
@@ -34,9 +36,14 @@ use crate::async_trait;
 /// A host model's key: an integer, or a string (a UUID, a ULID, a slug).
 ///
 /// Serializes as the bare value, so `{"id": 7}` and `{"id": "0190…"}` stay the same JSON the
-/// PHP twin sends. Build one with `From`/`Into` from any integer up to `u32`/`i64`, a `String`,
-/// a `&str`, a [`Uuid`] or a [`Ulid`] (written in their usual text form).
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+/// PHP twin sends. Build one with `From`/`Into` from any integer type, a `String`, a `&str`, a
+/// [`Uuid`] or a [`Ulid`] (written in their usual text form).
+///
+/// Equality, hashing and ordering follow the key, not the variant: a string key that spells an
+/// integer canonically ([`parse_int_key`]) equals that integer key, so a reference read back
+/// from a text column (`{"id": "5"}`) is the same as `ModelRef::new("post", 5)`. `"05"`, `"+5"`
+/// and `" 5"` stay distinct keys. Integer keys order before string keys.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum RefKey {
     /// An integer key, such as an auto-incrementing `id`.
@@ -79,6 +86,43 @@ pub fn parse_int_key(raw: &str) -> Option<i64> {
     canonical.then(|| raw.parse().ok()).flatten()
 }
 
+impl RefKey {
+    /// What equality, hashing and ordering compare: the integer, when there is one.
+    fn normalized(&self) -> Result<i64, &str> {
+        match self {
+            Self::Int(id) => Ok(*id),
+            Self::String(id) => parse_int_key(id).ok_or(id.as_str()),
+        }
+    }
+}
+
+impl PartialEq for RefKey {
+    fn eq(&self, other: &Self) -> bool {
+        self.normalized() == other.normalized()
+    }
+}
+
+impl Eq for RefKey {}
+
+impl Hash for RefKey {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.normalized().hash(state);
+    }
+}
+
+impl PartialOrd for RefKey {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for RefKey {
+    fn cmp(&self, other: &Self) -> Ordering {
+        // `Ok` (an integer) orders before `Err` (a string), as the variants did.
+        self.normalized().cmp(&other.normalized())
+    }
+}
+
 impl fmt::Display for RefKey {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -99,6 +143,20 @@ macro_rules! int_keys {
 }
 
 int_keys!(i8, i16, i32, i64, u8, u16, u32);
+
+/// Wider unsigned keys: an integer key while the value fits `i64` (every key PHP can hold), else
+/// a string key with the canonical decimal, so `u64::MAX` still names one row.
+macro_rules! wide_keys {
+    ($($int:ty),*) => {$(
+        impl From<$int> for RefKey {
+            fn from(id: $int) -> Self {
+                i64::try_from(id).map_or_else(|_| Self::String(id.to_string()), Self::Int)
+            }
+        }
+    )*};
+}
+
+wide_keys!(u64, usize, i128, u128, isize);
 
 impl From<String> for RefKey {
     fn from(id: String) -> Self {
@@ -153,8 +211,8 @@ impl ModelRef {
     /// The reference to `model`: its morph name (`#[model(morph = "..")]`, or the snake-case
     /// struct name) and its key. Never a type path.
     ///
-    /// Works for every model whose key converts into a [`RefKey`]: the integer types up to
-    /// `i64`/`u32`, `String`, `Uuid` and `Ulid`.
+    /// Works for every model whose key converts into a [`RefKey`]: any integer type, `String`,
+    /// `Uuid` and `Ulid`.
     #[cfg(feature = "database")]
     pub fn of<M>(model: &M) -> Self
     where

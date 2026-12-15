@@ -20,6 +20,11 @@ All notable changes to `package-toolkit-for-rust-laravel` are documented in this
 
 - `reference::render` and `render_one` panicked outside a running application; they render the default
   `{id, type}` there now.
+- `RefKey` had no `From<u64>`/`From<usize>`, so a `u64`-keyed model couldn't build a `ModelRef`. Keys up to
+  `i64::MAX` become integer keys; larger ones a string key with the decimal.
+- `RefKey::Int(5)` and `RefKey::String("5")` compared and hashed as different keys, so a reference read back from a
+  text column never matched `ModelRef::new("post", 5)`. A canonical integer string now equals the integer key
+  (`"05"`, `"+5"` and `" 5"` stay distinct); the JSON is unchanged.
 
 ## 0.1.0 - Unreleased
 

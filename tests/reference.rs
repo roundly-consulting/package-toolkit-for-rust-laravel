@@ -186,3 +186,18 @@ async fn a_model_queries_the_connection_it_was_read_from(app: Application) -> la
     assert_eq!(titles(query_on_read_connection(&unsaved).get().await?), ["Default"]);
     Ok(())
 }
+
+#[model(table = "articles")]
+struct WideArticle {
+    id: u64,
+    title: String,
+}
+
+#[laravel::test(app = create)]
+async fn cr1_a_u64_keyed_model_has_a_reference(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let row = create!(WideArticle { title: "Wide" }).await?;
+    assert_eq!(ModelRef::of(&row), ModelRef::new("wide_article", row.id));
+    assert_eq!(ModelRef::of(&row).id, RefKey::Int(i64::try_from(row.id).unwrap_or(-1)));
+    Ok(())
+}
