@@ -29,6 +29,7 @@ All notable changes to `package-toolkit-for-rust-laravel` are documented in this
   error. It falls back only when no renderer is registered or no application runs.
 - `reference::render` and `render_one` accepted a renderer that returned a different number of values than
   references, pairing values with the wrong references. That is a `500` error now.
+- Language files named `*.JSON` were parsed (a broken one stopped the boot) but never read. Only `.json` counts.
 
 ## 0.1.0 - Unreleased
 

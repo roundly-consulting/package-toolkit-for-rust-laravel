@@ -353,7 +353,9 @@ fn parse(namespace: &str, files: &'static Embedded) -> Files {
         .filter(|(path, _)| {
             std::path::Path::new(path)
                 .extension()
-                .is_some_and(|extension| extension.eq_ignore_ascii_case("json"))
+                // Exactly `.json`: lookups only build `<locale>/<group>.json` and `<locale>.json`
+                // (as Laravel reads exactly `.php`), so a `.JSON` file would be parsed, never read.
+                .is_some_and(|extension| extension == "json")
         })
         .map(|(path, bytes)| {
             let lines: Value = serde_json::from_slice(bytes)

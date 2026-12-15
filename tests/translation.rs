@@ -303,3 +303,16 @@ fn get_in_looks_up_like_trans_without_replacing() {
     );
     assert_eq!(translation::line("getin::messages.only_en", "../en"), None);
 }
+
+static UPPER: laravel::embed::Embedded = laravel::embed!("tests/fixtures/upper-lang");
+
+#[test]
+fn cr5_only_lower_case_json_files_are_language_files() {
+    // `en/messages.JSON` is never looked up (Laravel reads exactly `.php`), so it is not parsed
+    // either: a broken one must not stop the boot.
+    translation::register("upper", &UPPER);
+    assert_eq!(
+        translation::trans_in("en", "upper::messages.hi", &[]),
+        "upper::messages.hi"
+    );
+}
