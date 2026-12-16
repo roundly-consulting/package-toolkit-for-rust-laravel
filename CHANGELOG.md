@@ -17,6 +17,20 @@ All notable changes to `package-toolkit-for-rust-laravel` are documented in this
   panic outside a running application.
 - `locale::scoped()`: the locale of the innermost `locale::using` callback, so a later lookup (a future polled
   after the callback) can still honour it.
+- `ulid::LowerUlid`: a ULID that binds, prints and serializes lower case (PHP's `HasUlids` spelling) and reads
+  either case, so a crate's `eq` / `is_in` / `find` find the rows PHP wrote. Mixed case and an overflowing first
+  character (`8ZZ…`, which Laravel Rust's `Ulid` silently aliases to `0ZZ…`) are refused. Plus `ulid::to_lower`
+  and `ulid::canonical` for raw SQL and text keys, and `RefKey: From<LowerUlid>` (Q28).
+- `database::SoftDeletable`: the host-model soft-delete hook (`const DELETED_AT`), with `not_trashed`,
+  `without_trashed`, `query_without_trashed` and `is_trashed`, so a trashed host row is hidden where PHP's
+  `SoftDeletes` scope hides it (Q25).
+- `lock::transaction` / `transaction_on`: a transaction holding an advisory lock on a `(type, id)` reference
+  (`pg_advisory_xact_lock` on PostgreSQL, `GET_LOCK` on a session of its own on MySQL/MariaDB, none on SQLite),
+  with `lock::LockNotGranted` (503) when MySQL's wait times out (Q36).
+- `timezone::is_valid` / `get` / `identifiers`: exactly PHP's `DateTimeZone::listIdentifiers(DateTimeZone::ALL)`
+  plus `UTC`, from a list exported from PHP (`tests/fixtures/timezones/generate.php`); links such as
+  `US/Eastern` and other cases are refused (Q38).
+- CI runs the test suite on PostgreSQL and MySQL too.
 
 ### Fixed
 

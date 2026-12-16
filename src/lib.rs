@@ -17,8 +17,15 @@
 //!   [`reference::parse_int_key`], which reads an integer key only in its canonical form.
 //! - [`app`]: [`app::resolve`] and [`app::ensure_running`], which return an error instead of
 //!   panicking outside a running application.
+//! - [`ulid`]: [`ulid::LowerUlid`], a ULID that binds and prints lower case, the spelling PHP's
+//!   `HasUlids` stores, so a crate's queries find the rows PHP wrote.
+//! - [`timezone`]: [`timezone::is_valid`], the zone names PHP accepts
+//!   (`DateTimeZone::listIdentifiers(DateTimeZone::ALL)`), from a list exported from PHP.
 //! - `database` (feature `database`): a query builder for any model type, for code generic
-//!   over host models, and the connection a model was read from.
+//!   over host models, the connection a model was read from, and `SoftDeletable`, the hook that
+//!   hides a trashed host model where PHP's `SoftDeletes` scope would.
+//! - `lock` (feature `database`): `lock::transaction`, a transaction holding an advisory lock on
+//!   a `(type, id)` pair, for a host model the crate can't lock by row.
 //!
 //! A crate whose public API takes a [`reference::ModelRef`], or has a contract a host
 //! implements, re-exports what the host needs, so the host doesn't add the toolkit just for that:
@@ -57,9 +64,13 @@ pub mod config;
 #[cfg(feature = "database")]
 pub mod database;
 pub mod locale;
+#[cfg(feature = "database")]
+pub mod lock;
 pub mod reference;
 pub mod retry_after;
+pub mod timezone;
 pub mod translation;
+pub mod ulid;
 
 /// `#[async_trait]`, for async methods on contracts resolved as trait objects
 /// (`Inject<dyn Contract>`). Packages use this re-export rather than depending on `async-trait`.
