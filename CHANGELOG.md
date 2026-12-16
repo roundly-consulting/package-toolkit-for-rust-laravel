@@ -32,6 +32,8 @@ All notable changes to `package-toolkit-for-rust-laravel` are documented in this
 - `lock::transaction` / `transaction_on`: a transaction holding an advisory lock on a `(type, id)` reference
   (`pg_advisory_xact_lock` on PostgreSQL, `GET_LOCK` on a session of its own on MySQL/MariaDB, none on SQLite),
   with `lock::LockNotGranted` (503) when MySQL's wait times out (Q36).
+- `timezone::get_with_bc`: the zone of an `ALL_WITH_BC` name; a link the host's tz database lacks
+  resolves from the IANA copy bundled into the binary, never as UTC. `get` falls back the same way.
 - `timezone::is_valid_with_bc` / `identifiers_with_bc`: PHP's `listIdentifiers(ALL_WITH_BC)`, the
   `ALL` names plus the backward-compatible links, from PHP's own list.
 - `timezone::is_valid` / `get` / `identifiers`: exactly PHP's `DateTimeZone::listIdentifiers(DateTimeZone::ALL)`

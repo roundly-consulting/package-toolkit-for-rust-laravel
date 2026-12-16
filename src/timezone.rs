@@ -25,7 +25,7 @@
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
-use laravel::time::tz::TimeZone;
+use laravel::time::tz::{self, TimeZone, TimeZoneDatabase};
 
 /// PHP's list, one name per line, after `#` comment lines naming the PHP and timezonedb versions.
 const LIST: &str = include_str!("timezones.txt");
@@ -82,11 +82,58 @@ pub fn is_valid_with_bc(name: &str) -> bool {
 /// assert!(timezone::get("US/Eastern").is_none());
 /// ```
 pub fn get(name: &str) -> Option<TimeZone> {
-    if name == "UTC" {
-        return Some(TimeZone::UTC);
-    }
     if !is_valid(name) {
         return None;
     }
-    TimeZone::get(name).ok()
+    lookup(tz::db(), name)
+}
+
+/// The zone `name` when it is in PHP's `ALL_WITH_BC` list ([`is_valid_with_bc`]); `None` otherwise.
+///
+/// A link such as `US/Eastern` resolves on every host: when the host's tz database lacks it (Ubuntu
+/// without `tzdata-legacy`), the copy of the IANA database bundled into the binary answers, so the
+/// name never falls back to UTC.
+///
+/// ```
+/// use package_toolkit_for_rust_laravel::timezone;
+///
+/// let eastern = timezone::get_with_bc("US/Eastern").unwrap();
+/// assert_eq!(eastern, timezone::get("America/New_York").unwrap());
+/// assert!(timezone::get_with_bc("us/eastern").is_none());
+/// ```
+pub fn get_with_bc(name: &str) -> Option<TimeZone> {
+    if !is_valid_with_bc(name) {
+        return None;
+    }
+    lookup(tz::db(), name)
+}
+
+/// `name` from `primary` (the host's database), else from the bundled IANA database.
+fn lookup(primary: &TimeZoneDatabase, name: &str) -> Option<TimeZone> {
+    if name == "UTC" {
+        return Some(TimeZone::UTC);
+    }
+    primary
+        .get(name)
+        .or_else(|_| TimeZoneDatabase::bundled().get(name))
+        .ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A host database without the links (here: none at all) still resolves every listed name
+    /// from the bundled copy, to the same rules as the canonical zone.
+    #[test]
+    fn a_host_without_the_links_still_resolves_them() {
+        let empty = TimeZoneDatabase::none();
+        let eastern = lookup(&empty, "US/Eastern").expect("bundled US/Eastern");
+        let new_york = lookup(&empty, "America/New_York").expect("bundled America/New_York");
+        let at = laravel::time::Timestamp::from_second(1_783_000_000).unwrap();
+        assert_eq!(eastern.to_offset(at), new_york.to_offset(at));
+        for name in identifiers_with_bc() {
+            assert!(lookup(&empty, name).is_some(), "{name}");
+        }
+    }
 }
