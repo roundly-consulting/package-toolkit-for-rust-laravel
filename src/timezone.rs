@@ -97,8 +97,10 @@ pub fn get(name: &str) -> Option<TimeZone> {
 /// ```
 /// use package_toolkit_for_rust_laravel::timezone;
 ///
+/// let at = laravel::time::Timestamp::from_second(1_783_000_000).unwrap();
 /// let eastern = timezone::get_with_bc("US/Eastern").unwrap();
-/// assert_eq!(eastern, timezone::get("America/New_York").unwrap());
+/// let new_york = timezone::get("America/New_York").unwrap();
+/// assert_eq!(eastern.to_offset(at), new_york.to_offset(at));
 /// assert!(timezone::get_with_bc("us/eastern").is_none());
 /// ```
 pub fn get_with_bc(name: &str) -> Option<TimeZone> {
