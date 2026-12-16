@@ -4,7 +4,7 @@ All notable changes to `package-toolkit-for-rust-laravel` are documented in this
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.1.0 - 2026-12-16
 
 ### Changed
 
@@ -60,8 +60,6 @@ All notable changes to `package-toolkit-for-rust-laravel` are documented in this
 - Language files named `*.JSON` were parsed (a broken one stopped the boot) but never read. Only `.json` counts.
 - `locale::current()` and `locale::fallback()` returned an invalid locale from `APP_LOCALE`,
   `APP_FALLBACK_LOCALE` or a queued job's context. Invalid sources are skipped, down to `en`.
-
-## 0.1.0 - Unreleased
 
 ### Added
 
