@@ -39,8 +39,9 @@ fn links_cases_padding_and_offsets_are_refused() {
         assert!(!timezone::is_valid(name), "{name:?}");
         assert!(timezone::get(name).is_none(), "{name:?}");
     }
-    // The deviation this replaces: Laravel Rust's lookup takes links and ignores case.
-    assert!(TimeZone::get("US/Eastern").is_ok());
+    // The deviation this replaces: Laravel Rust's lookup can take links and ignores case. Not
+    // asserted: whether it finds `US/Eastern` depends on the host's tz database (Ubuntu runners
+    // ship without the backward links).
     assert!(TimeZone::get("europe/bratislava").is_ok());
 }
 
