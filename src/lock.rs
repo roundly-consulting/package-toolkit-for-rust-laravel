@@ -26,7 +26,7 @@
 //! runs in a savepoint, and MySQL's lock ends with the callback instead of the outer commit.
 //! PostgreSQL's lock lasts until the outer transaction ends either way.
 
-use laravel::db::{AnyConnection, AnyTransaction, Driver};
+use laravel::db::{Connection, Driver, Transaction};
 
 use crate::reference::{ModelRef, RefKey};
 
@@ -94,7 +94,7 @@ fn canonical_key(key: &RefKey) -> String {
 /// (503) when MySQL's lock wait times out; otherwise the callback's error or the transaction's own.
 pub async fn transaction<T, F>(reference: &ModelRef, callback: F) -> laravel::Result<T>
 where
-    F: AsyncFnOnce(&mut AnyTransaction<'_>) -> laravel::Result<T>,
+    F: AsyncFnOnce(&mut Transaction<'_>) -> laravel::Result<T>,
 {
     crate::app::ensure_running("lock::transaction()")?;
     transaction_on(&laravel::db::default_connection()?, reference, callback).await
@@ -105,9 +105,9 @@ where
 /// # Errors
 ///
 /// As [`transaction`].
-pub async fn transaction_on<T, F>(connection: &AnyConnection, reference: &ModelRef, callback: F) -> laravel::Result<T>
+pub async fn transaction_on<T, F>(connection: &Connection, reference: &ModelRef, callback: F) -> laravel::Result<T>
 where
-    F: AsyncFnOnce(&mut AnyTransaction<'_>) -> laravel::Result<T>,
+    F: AsyncFnOnce(&mut Transaction<'_>) -> laravel::Result<T>,
 {
     match connection.driver() {
         Driver::Postgres => {
@@ -129,9 +129,9 @@ where
 
 /// MySQL's named locks belong to a session, not a transaction, so the lock is taken on a session
 /// of its own that outlives the work's transaction, and released after the commit or rollback.
-async fn mysql<T, F>(connection: &AnyConnection, reference: &ModelRef, callback: F) -> laravel::Result<T>
+async fn mysql<T, F>(connection: &Connection, reference: &ModelRef, callback: F) -> laravel::Result<T>
 where
-    F: AsyncFnOnce(&mut AnyTransaction<'_>) -> laravel::Result<T>,
+    F: AsyncFnOnce(&mut Transaction<'_>) -> laravel::Result<T>,
 {
     let name = name(reference);
     let mut holder = connection.clone().outside_transaction().begin().await?;
@@ -175,7 +175,7 @@ where
 /// The session would then go back to the pool still holding the lock, and every later caller for
 /// the reference would time out, so the drop releases it in a task of its own.
 struct Held {
-    holder: Option<AnyTransaction<'static>>,
+    holder: Option<Transaction<'static>>,
     name: String,
 }
 
@@ -199,7 +199,7 @@ impl Drop for Held {
     }
 }
 
-async fn release(mut holder: AnyTransaction<'static>, name: String) -> laravel::Result<()> {
+async fn release(mut holder: Transaction<'static>, name: String) -> laravel::Result<()> {
     let released = holder
         .query("SELECT RELEASE_LOCK(?)")
         .bind(name.as_str())

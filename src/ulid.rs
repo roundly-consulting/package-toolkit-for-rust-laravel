@@ -158,7 +158,7 @@ pub fn canonical(text: &str) -> Option<String> {
 mod database {
     use std::borrow::Cow;
 
-    use laravel::db::{AnyRow, Decode, Nullable, Value};
+    use laravel::db::{Decode, Nullable, Row, Value};
     use laravel::model::{KeySource, ModelKey, Ordered};
 
     use super::LowerUlid;
@@ -189,7 +189,7 @@ mod database {
 
     /// Reads the column in either case, so rows an upper-case build wrote still load.
     impl Decode for LowerUlid {
-        fn decode(row: &AnyRow, index: usize) -> laravel::Result<Self> {
+        fn decode(row: &Row, index: usize) -> laravel::Result<Self> {
             let text = String::decode(row, index)?;
             text.parse().map_err(|error| laravel::Error::new(500, error))
         }

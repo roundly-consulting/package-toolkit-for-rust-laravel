@@ -6,6 +6,11 @@ All notable changes to `package-toolkit-for-rust-laravel` are documented in this
 
 ## Unreleased
 
+### Changed
+
+- Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`). `lock::transaction` / `lock::transaction_on` take 0.3's
+  `Transaction` / `Connection` (were `AnyTransaction` / `AnyConnection`); `LowerUlid` decodes from `Row`.
+
 ### Added
 
 - CI runs the doctests (`cargo test --doc`), which `llvm-cov` skips.
@@ -56,7 +61,7 @@ All notable changes to `package-toolkit-for-rust-laravel` are documented in this
 
 ### Added
 
-- First release: the Rust twin of [`package-toolkit-for-laravel`](https://github.com/roundly-consulting/package-toolkit-for-laravel) for Laravel Rust 0.2.
+- First release: the Rust twin of [`package-toolkit-for-laravel`](https://github.com/roundly-consulting/package-toolkit-for-laravel) for Laravel Rust 0.3.
 - `translation`: Laravel's `Translator` and `MessageSelector`, pinned against the PHP code: JSON lines
   first and only in the requested locale, `Arr::get` paths (literal dotted keys, list indexes),
   `vendor/` overrides merged like `array_replace_recursive`, single-pass `makeReplacements`, the

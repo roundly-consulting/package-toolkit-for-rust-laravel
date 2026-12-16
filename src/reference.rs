@@ -301,7 +301,7 @@ pub async fn render(role: &str, references: &[ModelRef]) -> laravel::Result<Vec<
 /// Whether `error` says no renderer is registered (or no application runs), the only cases the
 /// default renderer stands in for.
 fn is_unregistered(error: &laravel::Error) -> bool {
-    // Laravel Rust 0.2 has no public "is it registered" check and no typed "missing service" error,
+    // Laravel Rust 0.3 has no public "is it registered" check and no typed "missing service" error,
     // so this matches the container's message for exactly this service.
     error.downcast_ref::<crate::app::NoApplication>().is_some()
         || error

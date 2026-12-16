@@ -8,7 +8,7 @@ mod common;
 use std::time::Duration;
 
 use laravel::db;
-use laravel::db::sqlx::AssertSqlSafe;
+use laravel::db::AssertSqlSafe;
 use laravel::testing::prelude::*;
 use package_toolkit_for_rust_laravel::lock;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
