@@ -68,3 +68,20 @@ fn the_list_is_phps_and_every_name_resolves() {
         assert!(timezone::get(name).is_some(), "{name} doesn't resolve");
     }
 }
+
+#[test]
+fn the_bc_list_adds_phps_links() {
+    for link in ["US/Eastern", "Europe/Kiev", "Etc/UTC", "GMT", "Etc/GMT+2"] {
+        assert!(timezone::is_valid_with_bc(link), "{link}");
+        assert!(!timezone::is_valid(link), "{link}");
+    }
+    for name in timezone::identifiers() {
+        assert!(timezone::is_valid_with_bc(name), "{name}");
+    }
+    for name in ["us/eastern", " US/Eastern", "+01:00", ""] {
+        assert!(!timezone::is_valid_with_bc(name), "{name:?}");
+    }
+    let header = include_str!("../src/timezones_bc.txt").lines().nth(1).unwrap();
+    let count = timezone::identifiers_with_bc().count();
+    assert!(header.ends_with(&format!(", {count} identifiers.")), "{header}");
+}

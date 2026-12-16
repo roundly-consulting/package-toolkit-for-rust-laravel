@@ -16,6 +16,11 @@
 //! assert!(!timezone::is_valid("US/Eastern"));
 //! assert!(!timezone::is_valid("europe/bratislava"));
 //! ```
+//!
+//! [`is_valid_with_bc`] is the rule's `all_with_bc` group, PHP's
+//! `listIdentifiers(DateTimeZone::ALL_WITH_BC)` (`src/timezones_bc.txt`): the same names plus the
+//! backward-compatible links. It reads PHP's list rather than the host's tz database, which may
+//! ship without the links (Ubuntu does without `tzdata-legacy`).
 
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -25,11 +30,26 @@ use laravel::time::tz::TimeZone;
 /// PHP's list, one name per line, after `#` comment lines naming the PHP and timezonedb versions.
 const LIST: &str = include_str!("timezones.txt");
 
+/// PHP's `ALL_WITH_BC` list, in the same format.
+const LIST_WITH_BC: &str = include_str!("timezones_bc.txt");
+
 static NAMES: LazyLock<HashSet<&'static str>> = LazyLock::new(|| identifiers().collect());
+
+static NAMES_WITH_BC: LazyLock<HashSet<&'static str>> = LazyLock::new(|| identifiers_with_bc().collect());
+
+fn names(list: &'static str) -> impl Iterator<Item = &'static str> {
+    list.lines().filter(|line| !line.is_empty() && !line.starts_with('#'))
+}
 
 /// Every name PHP accepts, in PHP's order (`DateTimeZone::listIdentifiers(DateTimeZone::ALL)`).
 pub fn identifiers() -> impl Iterator<Item = &'static str> {
-    LIST.lines().filter(|line| !line.is_empty() && !line.starts_with('#'))
+    names(LIST)
+}
+
+/// Every name of PHP's `DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC)`, in PHP's order:
+/// [`identifiers`] plus the backward-compatible links.
+pub fn identifiers_with_bc() -> impl Iterator<Item = &'static str> {
+    names(LIST_WITH_BC)
 }
 
 /// Whether PHP accepts `name` as a time zone: `UTC` or a name of
@@ -37,6 +57,20 @@ pub fn identifiers() -> impl Iterator<Item = &'static str> {
 /// other cases (`europe/london`), padding and offsets (`+01:00`) are refused.
 pub fn is_valid(name: &str) -> bool {
     name == "UTC" || NAMES.contains(name)
+}
+
+/// Whether `name` is in PHP's `DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC)`, spelled
+/// exactly: [`is_valid`] plus links such as `US/Eastern`, `Europe/Kiev` and `GMT`.
+///
+/// ```
+/// use package_toolkit_for_rust_laravel::timezone;
+///
+/// assert!(timezone::is_valid_with_bc("US/Eastern"));
+/// assert!(timezone::is_valid_with_bc("Europe/Bratislava"));
+/// assert!(!timezone::is_valid_with_bc("us/eastern"));
+/// ```
+pub fn is_valid_with_bc(name: &str) -> bool {
+    name == "UTC" || NAMES_WITH_BC.contains(name)
 }
 
 /// The zone `name` when PHP accepts it ([`is_valid`]); `None` otherwise.
