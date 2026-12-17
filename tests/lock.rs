@@ -12,7 +12,6 @@ use laravel::db::AssertSqlSafe;
 use laravel::testing::prelude::*;
 use package_toolkit_for_rust_laravel::lock;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
-use package_toolkit_for_rust_laravel::ulid::LowerUlid;
 
 #[laravel::test(app = common::create)]
 async fn the_callback_commits_or_rolls_back(app: Application) -> laravel::Result<()> {
@@ -98,7 +97,7 @@ async fn concurrent_transactions_on_one_reference_take_turns(app: Application) -
         )))
         .statement()
         .await?;
-    let row = LowerUlid::generate().to_string();
+    let row = laravel::str::ulid().to_string();
     db::default_connection()?
         .query(AssertSqlSafe(format!(
             "INSERT INTO {table} (name, total) VALUES ('{row}', 0)"
@@ -135,7 +134,7 @@ async fn the_lock_is_held_until_the_transaction_ends(app: Application) -> larave
     if common::on_sqlite() {
         return Ok(());
     }
-    let reference = ModelRef::new("post", LowerUlid::generate().to_string());
+    let reference = ModelRef::new("post", laravel::str::ulid().to_string());
     let (key, name) = (lock::key(&reference), lock::name(&reference));
     let mysql = common::engine() == "mysql";
 
@@ -186,7 +185,7 @@ async fn a_caller_that_stops_waiting_leaves_no_lock_behind(app: Application) -> 
     if common::on_sqlite() {
         return Ok(());
     }
-    let reference = ModelRef::new("post", LowerUlid::generate().to_string());
+    let reference = ModelRef::new("post", laravel::str::ulid().to_string());
 
     // The caller gives up while the work runs (a client disconnects), dropping the transaction.
     let abandoned = tokio::time::timeout(

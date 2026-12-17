@@ -4,6 +4,23 @@ All notable changes to `package-toolkit-for-rust-laravel` are documented in this
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- Builds on Laravel Rust 0.4 (`laravel-rust = "0.4"`).
+- **Breaking:** `ulid::LowerUlid` is gone. Laravel Rust 0.4's `laravel::str::Ulid` displays, serializes,
+  binds and stores lower case and parses either case, so use it instead (re-exported as `ulid::Ulid`):
+  `LowerUlid` → `Ulid`, `LowerUlid::generate()` → `laravel::str::ulid()`, `id.ulid()` → `id`. The framework type
+  also reads mixed case, where `LowerUlid` refused it; `ulid::parse_one_case` keeps the old strictness.
+- **Breaking:** `ulid::InvalidUlid`, `ulid::to_lower` (use `id.to_string()`) and `ulid::canonical` (use
+  `ulid::parse_one_case(text).map(|id| id.to_string())`) are gone.
+
+### Added
+
+- `ulid::nil()`: the all-zero ULID, for a placeholder or a key that matches no row (`Ulid` has no `Default`).
+- `ulid::parse_one_case()`: a ULID spelled all upper or all lower case; mixed case is refused.
+
 ## 0.1.0 - 2026-12-16
 
 ### Changed

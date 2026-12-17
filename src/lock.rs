@@ -9,7 +9,7 @@
 //! |---|---|
 //! | PostgreSQL | `pg_advisory_xact_lock(key)`, released by the commit or rollback |
 //! | MySQL, MariaDB | `GET_LOCK(name, 50)` on a session of its own, released after the transaction ends |
-//! | SQLite | none: SQLite runs one writer at a time already |
+//! | SQLite | none: the transaction begins `IMMEDIATE` (Laravel Rust 0.4), taking SQLite's one write lock up front |
 //!
 //! ```ignore
 //! use package_toolkit_for_rust_laravel::lock;

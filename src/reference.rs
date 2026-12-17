@@ -38,8 +38,8 @@ use crate::async_trait;
 ///
 /// Serializes as the bare value, so `{"id": 7}` and `{"id": "0190…"}` stay the same JSON the
 /// PHP twin sends. Build one with `From`/`Into` from any integer type, a `String`, a `&str`, a
-/// [`Uuid`] or a [`Ulid`] (written in their usual text form: a `Ulid` upper case), or a
-/// [`LowerUlid`](crate::ulid::LowerUlid) (lower case, as PHP's `HasUlids` stores it).
+/// [`Uuid`] or a [`Ulid`] (written in their usual text form: lower case, as PHP's `HasUlids`
+/// stores them).
 ///
 /// Equality, hashing and ordering follow the key, not the variant: a string key that spells an
 /// integer canonically ([`parse_int_key`]) equals that integer key, so a reference read back
@@ -178,15 +178,9 @@ impl From<Uuid> for RefKey {
     }
 }
 
+/// The lower-case spelling PHP's `HasUlids` stores.
 impl From<Ulid> for RefKey {
     fn from(id: Ulid) -> Self {
-        Self::String(id.to_string())
-    }
-}
-
-/// The lower-case spelling PHP's `HasUlids` stores.
-impl From<crate::ulid::LowerUlid> for RefKey {
-    fn from(id: crate::ulid::LowerUlid) -> Self {
         Self::String(id.to_string())
     }
 }
@@ -301,7 +295,7 @@ pub async fn render(role: &str, references: &[ModelRef]) -> laravel::Result<Vec<
 /// Whether `error` says no renderer is registered (or no application runs), the only cases the
 /// default renderer stands in for.
 fn is_unregistered(error: &laravel::Error) -> bool {
-    // Laravel Rust 0.3 has no public "is it registered" check and no typed "missing service" error,
+    // Laravel Rust (0.4) has no public "is it registered" check and no typed "missing service" error,
     // so this matches the container's message for exactly this service.
     error.downcast_ref::<crate::app::NoApplication>().is_some()
         || error

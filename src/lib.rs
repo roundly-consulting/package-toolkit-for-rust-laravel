@@ -17,8 +17,8 @@
 //!   [`reference::parse_int_key`], which reads an integer key only in its canonical form.
 //! - [`app`]: [`app::resolve`] and [`app::ensure_running`], which return an error instead of
 //!   panicking outside a running application.
-//! - [`ulid`]: [`ulid::LowerUlid`], a ULID that binds and prints lower case, the spelling PHP's
-//!   `HasUlids` stores, so a crate's queries find the rows PHP wrote.
+//! - [`ulid`]: [`ulid::nil`] and [`ulid::parse_one_case`], what Laravel Rust's lower-case
+//!   [`laravel::str::Ulid`] (re-exported as [`ulid::Ulid`]) leaves out.
 //! - [`timezone`]: [`timezone::is_valid`], the zone names PHP accepts
 //!   (`DateTimeZone::listIdentifiers(DateTimeZone::ALL)`), from a list exported from PHP.
 //! - `database` (feature `database`): a query builder for any model type, for code generic

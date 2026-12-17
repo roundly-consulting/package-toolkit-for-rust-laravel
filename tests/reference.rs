@@ -148,7 +148,7 @@ async fn doc3_references_with_string_and_uuid_keys_render(app: Application) -> l
         ModelRef::new("user", 7),
         ModelRef::new("team", "acme"),
         ModelRef::new("invoice", uuid),
-        ModelRef::new("order", laravel::str::Ulid::nil()),
+        ModelRef::new("order", package_toolkit_for_rust_laravel::ulid::nil()),
     ];
     let rendered = reference::render("comments.author", &references).await?;
     assert_eq!(

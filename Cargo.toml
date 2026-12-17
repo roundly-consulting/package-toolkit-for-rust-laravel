@@ -1,6 +1,6 @@
 [package]
 name = "package-toolkit-for-rust-laravel"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 description = "Building blocks for Laravel Rust packages: translations with en/sk files, the request locale, fail-loud config values and secrets."
@@ -27,10 +27,10 @@ mysql = ["database", "laravel-rust/database-mysql"]
 features = ["sqlite"]
 
 [dependencies]
-laravel-rust = { version = "0.3", default-features = false }
+laravel-rust = { version = "0.4", default-features = false }
 # laravel-rust's own core crate, for the file list of an `Embedded` directory (`EmbeddedInternals`),
 # which `laravel::embed::Embedded` doesn't expose. laravel-rust pins it exactly.
-laravel_core = { package = "laravel-rust-core", version = "0.3", default-features = false }
+laravel_core = { package = "laravel-rust-core", version = "0.4", default-features = false }
 # Named exception to the dependency policy (owner-approved 2026-12-04, D9): async methods on trait objects
 # (`Inject<dyn Contract>`, as laravel-rust's container docs prescribe) need it. Packages use the
 # re-export `package_toolkit_for_rust_laravel::async_trait`, so this is the only crate naming it.
@@ -40,10 +40,13 @@ serde_json = "1"
 # Constant-time comparison for `config::Secret` (2.6, as laravel-rust's tree resolves it).
 subtle = { version = "2.6", default-features = false }
 thiserror = "2"
+# laravel-rust's own ULID crate (3, as its tree resolves it), for `ulid::nil`: `laravel::str::Ulid` has
+# no constructor for a fixed value.
+ulid = { version = "3", default-features = false }
 
 [dev-dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite"] }
-testing-for-rust-laravel = { version = "0.1" }
+laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite"] }
+testing-for-rust-laravel = { version = "0.2" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
 [lints.rust]

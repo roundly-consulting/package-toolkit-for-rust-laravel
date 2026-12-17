@@ -1,215 +1,61 @@
 //! ULIDs spelled the way PHP stores them: lower case.
 //!
-//! PHP's `HasUlids` stores a new key as `strtolower((string) Str::ulid())`. Laravel Rust binds,
-//! prints and serializes its [`Ulid`] upper case. PostgreSQL and SQLite compare text
-//! case-sensitively (MySQL too, under a binary collation), so a bound `Ulid` misses every row PHP
-//! wrote: `eq`, `is_in` and joins find nothing.
-//!
-//! [`LowerUlid`] is a ULID that binds, prints and serializes **lower case** and reads either case.
-//! Use it wherever a crate stores or compares a ULID, as the key type of its `ulid-keys` /
-//! `ulid-ids` builds:
+//! PHP's `HasUlids` stores a new key as `strtolower((string) Str::ulid())`. Since Laravel Rust
+//! 0.4, [`laravel::str::Ulid`] does the same: it displays, serializes, binds and stores lower case
+//! and parses either case. Use it wherever a crate stores or compares a ULID, as the key type of
+//! its `ulid-keys` / `ulid-ids` builds:
 //!
 //! ```ignore
 //! #[cfg(feature = "ulid-keys")]
-//! pub type OwnerId = package_toolkit_for_rust_laravel::ulid::LowerUlid;
+//! pub type OwnerId = laravel::str::Ulid;
 //! ```
 //!
-//! A model keyed by `LowerUlid` gets a fresh key on `create` like a `Ulid`-keyed one. For raw SQL,
-//! bind [`to_lower`] of a `Ulid`, or the `LowerUlid` itself.
+//! This module adds what the framework type leaves out:
+//!
+//! - [`nil`], the all-zero ULID, for a placeholder or a key that matches no row (`Ulid` has no
+//!   `Default`);
+//! - [`parse_one_case`], a parser that refuses mixed case, for a crate that keeps one key to two
+//!   spellings at most.
 //!
 //! **Keyset paging.** Lower-case ULIDs sort by time under every collation, so `where id > last`
-//! walks them in order. A table that mixes cases (rows an older build wrote upper case) doesn't:
-//! under byte order every lower-case key sorts after every upper-case one. Keep the guard against
-//! a cursor that doesn't advance in every keyset loop.
+//! walks them in order. A table that mixes cases (rows an upper-case build wrote) doesn't: under
+//! byte order every lower-case key sorts after every upper-case one. Lower-case such rows once
+//! (`UPDATE t SET id = lower(id)`, and the columns that reference them), and keep the guard
+//! against a cursor that doesn't advance in every keyset loop.
 
-use std::fmt;
-use std::str::FromStr;
+pub use laravel::str::Ulid;
 
-use laravel::str::Ulid;
-use serde::de::Error as _;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
-
-/// A ULID that binds, prints and serializes lower case (PHP's `HasUlids` spelling) and reads
-/// either case.
-///
-/// It orders like the [`Ulid`] it wraps: by time, then randomness. `Display` and JSON give the
-/// 26 lower-case characters, such as `01arz3ndektsv4rrffq69g5fav`.
+/// The all-zero ULID, `00000000000000000000000000`: a placeholder for a row that isn't saved yet,
+/// or a key that matches no row. No [`Ulid`] a clock makes is equal to it.
 ///
 /// ```
-/// use package_toolkit_for_rust_laravel::ulid::LowerUlid;
+/// use package_toolkit_for_rust_laravel::ulid;
 ///
-/// let id: LowerUlid = "01ARZ3NDEKTSV4RRFFQ69G5FAV".parse()?;
-/// assert_eq!(id.to_string(), "01arz3ndektsv4rrffq69g5fav");
-/// assert_eq!(id, "01arz3ndektsv4rrffq69g5fav".parse()?);
-/// # Ok::<(), package_toolkit_for_rust_laravel::ulid::InvalidUlid>(())
-/// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct LowerUlid(Ulid);
-
-impl LowerUlid {
-    /// A new ULID for now, as `laravel::str::ulid()` makes one.
-    #[must_use]
-    pub fn generate() -> Self {
-        Self(laravel::str::ulid())
-    }
-
-    /// The wrapped [`Ulid`].
-    #[must_use]
-    pub const fn ulid(self) -> Ulid {
-        self.0
-    }
-}
-
-impl From<Ulid> for LowerUlid {
-    fn from(id: Ulid) -> Self {
-        Self(id)
-    }
-}
-
-impl From<LowerUlid> for Ulid {
-    fn from(id: LowerUlid) -> Self {
-        id.0
-    }
-}
-
-impl fmt::Display for LowerUlid {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&to_lower(self.0))
-    }
-}
-
-/// Text that isn't one ULID: not 26 Crockford base32 characters, mixed case, or past the largest
-/// ULID (`7ZZZZZZZZZZZZZZZZZZZZZZZZZ`).
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("[{text}] is not a ULID in one case.")]
-pub struct InvalidUlid {
-    text: String,
-}
-
-impl InvalidUlid {
-    /// The text that was refused.
-    pub fn text(&self) -> &str {
-        &self.text
-    }
-}
-
-/// Reads a ULID written all upper case (Laravel Rust, `Str::ulid()`) or all lower case
-/// (`HasUlids`). Mixed case is refused, so one key has two spellings at most.
-impl FromStr for LowerUlid {
-    type Err = InvalidUlid;
-
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
-        let invalid = || InvalidUlid { text: text.to_owned() };
-        let one_case =
-            text.bytes().all(|byte| !byte.is_ascii_lowercase()) || text.bytes().all(|byte| !byte.is_ascii_uppercase());
-        // 26 characters hold 130 bits: a first character past `7` would overflow 128, and the
-        // decoder drops the extra bits, so `8ZZ…` would alias `0ZZ…`. PHP's `Str::isUlid` refuses it too.
-        if text.len() != 26 || !one_case || !matches!(text.as_bytes()[0], b'0'..=b'7') {
-            return Err(invalid());
-        }
-        text.parse::<Ulid>().map(Self).map_err(|_| invalid())
-    }
-}
-
-impl Serialize for LowerUlid {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_str(self)
-    }
-}
-
-impl<'de> Deserialize<'de> for LowerUlid {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let text = std::borrow::Cow::<'de, str>::deserialize(deserializer)?;
-        text.parse().map_err(D::Error::custom)
-    }
-}
-
-/// `id` as lower-case text, the spelling PHP's `HasUlids` stores, for a raw-SQL bind or a text
-/// column.
-///
-/// ```
-/// let id: laravel::str::Ulid = "01ARZ3NDEKTSV4RRFFQ69G5FAV".parse()?;
-/// assert_eq!(package_toolkit_for_rust_laravel::ulid::to_lower(id), "01arz3ndektsv4rrffq69g5fav");
-/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// assert_eq!(ulid::nil().to_string(), "00000000000000000000000000");
+/// assert_ne!(ulid::nil(), laravel::str::ulid());
 /// ```
 #[must_use]
-pub fn to_lower(id: Ulid) -> String {
-    let mut text = id.to_string();
-    text.make_ascii_lowercase();
-    text
+pub fn nil() -> Ulid {
+    Ulid::from(::ulid::Ulid::nil())
 }
 
-/// `text` as a lower-case ULID when it spells one in one case, such as a key read from a
-/// `ModelRef` or a route: `None` otherwise.
+/// `text` as a ULID when it spells one all upper case (Laravel Rust before 0.4, `Str::ulid()`) or
+/// all lower case (`HasUlids`): `None` for mixed case and for anything that isn't a ULID.
+///
+/// `text.parse::<Ulid>()` reads mixed case too. Use this where a crate keeps one key to two
+/// spellings at most, as the toolkit's `LowerUlid` did before 0.2.
 ///
 /// ```
-/// use package_toolkit_for_rust_laravel::ulid::canonical;
+/// use package_toolkit_for_rust_laravel::ulid::parse_one_case;
 ///
-/// assert_eq!(canonical("01ARZ3NDEKTSV4RRFFQ69G5FAV").as_deref(), Some("01arz3ndektsv4rrffq69g5fav"));
-/// assert_eq!(canonical("01Arz3NDEKTSV4RRFFQ69G5FAV"), None);
-/// assert_eq!(canonical("5"), None);
+/// let id = parse_one_case("01ARZ3NDEKTSV4RRFFQ69G5FAV").map(|id| id.to_string());
+/// assert_eq!(id.as_deref(), Some("01arz3ndektsv4rrffq69g5fav"));
+/// assert_eq!(parse_one_case("01Arz3NDEKTSV4RRFFQ69G5FAV"), None);
+/// assert_eq!(parse_one_case("5"), None);
 /// ```
 #[must_use]
-pub fn canonical(text: &str) -> Option<String> {
-    text.parse::<LowerUlid>().ok().map(|id| id.to_string())
-}
-
-#[cfg(feature = "database")]
-mod database {
-    use std::borrow::Cow;
-
-    use laravel::db::{Decode, Nullable, Row, Value};
-    use laravel::model::{KeySource, ModelKey, Ordered};
-
-    use super::LowerUlid;
-
-    impl Nullable for LowerUlid {
-        fn null() -> Value<'static> {
-            Value::Text(None)
-        }
-    }
-
-    impl From<LowerUlid> for Value<'_> {
-        fn from(id: LowerUlid) -> Self {
-            Self::Text(Some(Cow::Owned(id.to_string())))
-        }
-    }
-
-    impl From<&LowerUlid> for Value<'_> {
-        fn from(id: &LowerUlid) -> Self {
-            (*id).into()
-        }
-    }
-
-    impl From<&&LowerUlid> for Value<'_> {
-        fn from(id: &&LowerUlid) -> Self {
-            (**id).into()
-        }
-    }
-
-    /// Reads the column in either case, so rows an upper-case build wrote still load.
-    impl Decode for LowerUlid {
-        fn decode(row: &Row, index: usize) -> laravel::Result<Self> {
-            let text = String::decode(row, index)?;
-            text.parse().map_err(|error| laravel::Error::new(500, error))
-        }
-    }
-
-    /// A `LowerUlid` key is generated on `create`, like a `Ulid` key.
-    impl ModelKey for LowerUlid {
-        fn source() -> KeySource<Self> {
-            KeySource::Generated(Self::generate())
-        }
-    }
-
-    impl Ordered for LowerUlid {
-        type Value = Self;
-    }
-
-    /// A route parameter in its stored spelling, so `route(show, &model)` links to the row.
-    impl laravel::url::RouteParam for LowerUlid {
-        fn to_route_param(&self) -> String {
-            self.to_string()
-        }
-    }
+pub fn parse_one_case(text: &str) -> Option<Ulid> {
+    let one_case =
+        text.bytes().all(|byte| !byte.is_ascii_lowercase()) || text.bytes().all(|byte| !byte.is_ascii_uppercase());
+    one_case.then(|| text.parse().ok()).flatten()
 }
