@@ -27,7 +27,7 @@ mysql = ["database", "laravel-rust/database-mysql"]
 features = ["sqlite"]
 
 [dependencies]
-laravel-rust = { version = "0.4", default-features = false }
+laravel-rust = { version = "0.6", default-features = false }
 # laravel-rust's own core crate, for the file list of an `Embedded` directory (`EmbeddedInternals`),
 # which `laravel::embed::Embedded` doesn't expose. laravel-rust pins it exactly.
 laravel_core = { package = "laravel-rust-core", version = "0.4", default-features = false }
@@ -45,7 +45,7 @@ thiserror = "2"
 ulid = { version = "3", default-features = false }
 
 [dev-dependencies]
-laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite"] }
+laravel-rust = { version = "0.6", default-features = false, features = ["database-sqlite"] }
 testing-for-rust-laravel = { version = "0.2" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
